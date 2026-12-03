@@ -9,8 +9,8 @@
 
 **A JAX library for spin-1 qutrits.**
 
-Cerber.jax (import name `cerberjax`) simulates qutrits written as a spin 1, with basis $|m{=}{+}1\rangle$,
-$|m{=}0\rangle$, $|m{=}{-}1\rangle$ and spin operators $\hat F_x,\hat F_y,\hat F_z$. It covers single-qutrit gates and
+Cerber.jax (import name `cerberjax`) simulates qutrits written as a spin 1, with basis $`|m{=}{+}1\rangle`$,
+$`|m{=}0\rangle`$, $`|m{=}{-}1\rangle`$ and spin operators $`\hat F_x,\hat F_y,\hat F_z`$. It covers single-qutrit gates and
 measured quantities, open-system dynamics, registers of many qutrits, entanglement and variational pulse sequences.
 Every function is written in `jax.numpy`, so whole simulations can be compiled with `jit`, batched with `vmap` and
 differentiated with `grad`, on CPU or GPU, in double or single precision. The name refers to the three-headed dog of
@@ -53,13 +53,13 @@ qutrits with the density tensor and with quantum trajectories.
 
 On a ring of three qutrits, take the spin-1 AKLT Hamiltonian with a field gradient,
 
-$$
+```math
 \hat H(h)=J\sum_{(i,j)\in\{(0,1),(1,2),(2,0)\}}\hat P^{(2)}_{ij}-h(\hat F^z_0-\hat F^z_2).
-$$
+```
 
-Writing $\hat X_{ij}=\hat{\mathbf F}_i\cdot\hat{\mathbf F}_j$, the projector $\hat P^{(2)}_{ij}=(\hat X_{ij}^2+3\hat X_{ij}+2\,\mathbb I)/6$ selects the spin-2 sector of a pair. With $J=1$, the zero-field ground state has energy zero. A field on two sites lets us follow the change in its entanglement. [Original AKLT paper](https://doi.org/10.1103/PhysRevLett.59.799)
+Writing $`\hat X_{ij}=\hat{\mathbf F}_i\cdot\hat{\mathbf F}_j`$, the projector $`\hat P^{(2)}_{ij}=(\hat X_{ij}^2+3\hat X_{ij}+2\,\mathbb I)/6`$ selects the spin-2 sector of a pair. With $`J=1`$, the zero-field ground state has energy zero. A field on two sites lets us follow the change in its entanglement. [Original AKLT paper](https://doi.org/10.1103/PhysRevLett.59.799)
 
-At $h=0.5$, the following circuit prepares a real variational state. Two rotations of site 0 set three amplitudes. The rotations of site 1 depend coherently on the level of site 0, and those of site 2 depend on both preceding levels. The contraction combines their amplitudes in register order. Adam minimizes the expectation of the local Hamiltonian terms from four initializations. Dense diagonalization provides an independent energy and eigenvector comparison after training.
+At $`h=0.5`$, the following circuit prepares a real variational state. Two rotations of site 0 set three amplitudes. The rotations of site 1 depend coherently on the level of site 0, and those of site 2 depend on both preceding levels. The contraction combines their amplitudes in register order. Adam minimizes the expectation of the local Hamiltonian terms from four initializations. Dense diagonalization provides an independent energy and eigenvector comparison after training.
 
 ```python
 from cerberjax import configuration
@@ -97,27 +97,26 @@ fidelity = abs(np.vdot(eigenvectors[:, 0], prepare_state(angles[best]).ravel()))
 print(f"VQE {energies[best]:.8f}   ED {levels[0]:.8f}   fidelity {fidelity:.8f}")
 ```
 
-The example gives $E_{\rm VQE}=E_{\rm ED}=-0.44183184$ and squared overlap $1.00000000$ to the displayed precision on CPU.
+The example gives $`E_{\rm VQE}=E_{\rm ED}=-0.44183184`$ and squared overlap $`1.00000000`$ to the displayed precision on CPU.
 
-The notebook also studies an open spin-1 Heisenberg chain with exchange couplings $J$ and $0.8J$, first in a uniform transverse field and then in a staggered longitudinal field. It compares two control patterns, then repeats one fixed pattern at depths 1, 2 and 3. Each field is checked against full $27\times27$ diagonalization. The middle row shows the von Neumann entropy of the middle qutrit in bits. The bottom row shows the spin difference, total transverse magnetization and staggered magnetization, respectively. [Run the variational circuit notebook](notebooks/variational_qutrit_circuits.ipynb)
+The notebook also studies an open spin-1 Heisenberg chain with exchange couplings $`J`$ and $`0.8J`$, first in a uniform transverse field and then in a staggered longitudinal field. It compares two control patterns, then repeats one fixed pattern at depths 1, 2 and 3. Each field is checked against full $`27\times27`$ diagonalization. The middle row shows the von Neumann entropy of the middle qutrit in bits. The bottom row shows the spin difference, total transverse magnetization and staggered magnetization, respectively. [Run the variational circuit notebook](notebooks/variational_qutrit_circuits.ipynb)
 
 ![Circuit depth versus exact diagonalization for the three spin-1 field sweeps](notebooks/figures/variational_circuit_depth.png)
 
 ## Physics in brief
 
-The rotations $\hat R_k(\varphi)=e^{-i\varphi\hat F_k}$ turn the spin rigidly; acting on $|m{=}{+}1\rangle$ they reach
-only the spin-coherent states, a two-parameter family with $|\langle\hat{\mathbf F}\rangle|=1$. The quadratic gate
-$\hat Q_y(\varphi)=e^{-i\varphi\hat F_y^2}$ has a generator quadratic in the spin. Except at $\varphi=0,\pi$ it is not
-a rotation; together with the rotations it reaches every qutrit state ($\hat F_x,\hat F_z,\hat F_y^2$ generate
-$\mathfrak{su}(3)$). Because every generator used here satisfies $\hat G^3=\hat G$, all gates are evaluated in closed
-form, $e^{-i\varphi\hat G}=\mathbb I-i\sin\varphi\,\hat G+(\cos\varphi-1)\hat G^2$, which is exact and differentiable.
+The rotations $`\hat R_k(\varphi)=e^{-i\varphi\hat F_k}`$ turn the spin rigidly; acting on $`|m{=}{+}1\rangle`$ they reach
+only the spin-coherent states, a two-parameter family with $`|\langle\hat{\mathbf F}\rangle|=1`$. The quadratic gate
+$`\hat Q_y(\varphi)=e^{-i\varphi\hat F_y^2}`$ has a generator quadratic in the spin. Except at $`\varphi=0,\pi`$ it is not
+a rotation; together with the rotations it reaches every qutrit state ($`\hat F_x,\hat F_z,\hat F_y^2`$ generate
+$`\mathfrak{su}(3)`$). Because every generator used here satisfies $`\hat G^3=\hat G`$, all gates are evaluated in closed
+form, $`e^{-i\varphi\hat G}=\mathbb I-i\sin\varphi\,\hat G+(\cos\varphi-1)\hat G^2`$, which is exact and differentiable.
 
 A qutrit state has eight real parameters. Cerber.jax returns them as the first and second spin moments: the
-orientation $\langle\hat F_x\rangle,\langle\hat F_y\rangle,\langle\hat F_z\rangle$ (rank 1) and the five components of
-the alignment tensor $\langle\hat F_z^2\rangle-\tfrac23,\ \langle\hat F_x^2-\hat F_y^2\rangle,\
-\tfrac12\langle\{\hat F_a,\hat F_b\}\rangle_{a<b}$ (rank 2). The populations are the two components that are invariant
-under rotations about $z$: $p_{\pm1}=\tfrac12(\langle\hat F_z^2\rangle\pm\langle\hat F_z\rangle)$,
-$p_0=1-\langle\hat F_z^2\rangle$. The Gell-Mann form of the same eight numbers is also available.
+orientation $`\langle\hat F_x\rangle,\langle\hat F_y\rangle,\langle\hat F_z\rangle`$ (rank 1) and the five components of
+the alignment tensor $`\langle\hat F_z^2\rangle-\tfrac23,\ \langle\hat F_x^2-\hat F_y^2\rangle,\ \tfrac12\langle\{\hat F_a,\hat F_b\}\rangle_{a<b}`$ (rank 2). The populations are the two components that are invariant
+under rotations about $`z`$: $`p_{\pm1}=\tfrac12(\langle\hat F_z^2\rangle\pm\langle\hat F_z\rangle)`$,
+$`p_0=1-\langle\hat F_z^2\rangle`$. The Gell-Mann form of the same eight numbers is also available.
 
 All conventions (basis order, sign of rotations, Gell-Mann ordering, site ordering of registers, vectorisation of
 superoperators, entropy bases) are listed in [CONVENTIONS.md](CONVENTIONS.md). Each statement there names the test
@@ -155,72 +154,84 @@ The [qutrit mathematics notebook](notebooks/qutrit_mathematics.ipynb) evaluates 
 
 ### Basis, states and representations
 
-Set $\hbar=1$. The ordered basis is $(|m=+1\rangle,|m=0\rangle,|m=-1\rangle)$, with computational labels $k=1-m\in\{0,1,2\}$. A pure state $|\psi\rangle=\sum_k\psi_k|k\rangle$ has $\sum_k|\psi_k|^2=1$ and is defined up to global phase. A density operator $\hat\rho=\sum_j p_j|\psi_j\rangle\langle\psi_j|$ is positive semidefinite with unit trace. Its expectation of $\hat A$ is $\mathrm{Tr}(\hat\rho\hat A)$, and its probability for level $k$ is $\langle k|\hat\rho|k\rangle$. A pure qutrit has four real degrees of freedom. A general density operator has eight real coordinates, subject to positivity.
+Set $`\hbar=1`$. The ordered basis is $`(|m=+1\rangle,|m=0\rangle,|m=-1\rangle)`$, with computational labels $`k=1-m\in\{0,1,2\}`$. A pure state $`|\psi\rangle=\sum_k\psi_k|k\rangle`$ has $`\sum_k|\psi_k|^2=1`$ and is defined up to global phase. A density operator $`\hat\rho=\sum_j p_j|\psi_j\rangle\langle\psi_j|`$ is positive semidefinite with unit trace. Its expectation of $`\hat A`$ is $`\mathrm{Tr}(\hat\rho\hat A)`$, and its probability for level $`k`$ is $`\langle k|\hat\rho|k\rangle`$. A pure qutrit has four real degrees of freedom. A general density operator has eight real coordinates, subject to positivity.
 
-The spin-1 representation of $\mathrm{SU}(2)$ descends to $\mathrm{SO}(3)$ and acts through $\hat R_{\mathbf n}(\theta)=e^{-i\theta\mathbf n\cdot\hat{\mathbf F}}$. Its generators obey
-$$
+The spin-1 representation of $`\mathrm{SU}(2)`$ descends to $`\mathrm{SO}(3)`$ and acts through $`\hat R_{\mathbf n}(\theta)=e^{-i\theta\mathbf n\cdot\hat{\mathbf F}}`$. Its generators obey
+
+```math
 \hat F_z|m\rangle=m|m\rangle,\qquad
 \hat F_\pm|m\rangle=\sqrt{2-m(m\pm1)}\,|m\!\pm\!1\rangle,\qquad
 \hat F_\pm=\hat F_x\pm i\hat F_y.
-$$
-The endpoint ladder action vanishes. The fundamental representation of $\mathrm{SU}(3)$ acts on the same space and gives all single-qutrit unitaries up to phase. Its generators are $\hat\lambda_a/2$ with $\mathrm{Tr}(\hat\lambda_a\hat\lambda_b)=2\delta_{ab}$. The six off-diagonal Gell-Mann matrices are $\hat E_{jk}+\hat E_{kj}$ and $-i(\hat E_{jk}-\hat E_{kj})$, one pair per $j<k$, with $\hat E_{jk}=|j\rangle\langle k|$. The diagonal matrices are $\hat\lambda_3=\mathrm{diag}(1,-1,0)$ and $\hat\lambda_8=\mathrm{diag}(1,1,-2)/\sqrt3$.
+```
+
+The endpoint ladder action vanishes. The fundamental representation of $`\mathrm{SU}(3)`$ acts on the same space and gives all single-qutrit unitaries up to phase. Its generators are $`\hat\lambda_a/2`$ with $`\mathrm{Tr}(\hat\lambda_a\hat\lambda_b)=2\delta_{ab}`$. The six off-diagonal Gell-Mann matrices are $`\hat E_{jk}+\hat E_{kj}`$ and $`-i(\hat E_{jk}-\hat E_{kj})`$, one pair per $`j<k`$, with $`\hat E_{jk}=|j\rangle\langle k|`$. The diagonal matrices are $`\hat\lambda_3=\mathrm{diag}(1,-1,0)`$ and $`\hat\lambda_8=\mathrm{diag}(1,1,-2)/\sqrt3`$.
 
 ### Operator algebra and gates
 
-Define $[\hat A,\hat B]=\hat A\hat B-\hat B\hat A$ and $\{\hat A,\hat B\}=\hat A\hat B+\hat B\hat A$. The spin algebra obeys
-$$
+Define $`[\hat A,\hat B]=\hat A\hat B-\hat B\hat A`$ and $`\{\hat A,\hat B\}=\hat A\hat B+\hat B\hat A`$. The spin algebra obeys
+
+```math
 [\hat F_a,\hat F_b]=i\sum_c\varepsilon_{abc}\hat F_c,\qquad
 \{\hat F_a,\hat F_b\}=2\hat T_{ab}+\tfrac43\delta_{ab}\mathbb I,\qquad
 \sum_a\hat F_a^2=2\mathbb I .
-$$
-Here $\hat T_{ab}$ is symmetric with $\sum_a\hat T_{aa}=0$. Under rotations the operator space decomposes into scalar, vector and rank-two tensor parts of dimensions $1+3+5$. The three spin expectations and five independent alignment expectations specify $\hat\rho$. In the Gell-Mann basis,
-$$
+```
+
+Here $`\hat T_{ab}`$ is symmetric with $`\sum_a\hat T_{aa}=0`$. Under rotations the operator space decomposes into scalar, vector and rank-two tensor parts of dimensions $`1+3+5`$. The three spin expectations and five independent alignment expectations specify $`\hat\rho`$. In the Gell-Mann basis,
+
+```math
 [\hat\lambda_a,\hat\lambda_b]=2i\sum_c f_{abc}\hat\lambda_c,\qquad
 \{\hat\lambda_a,\hat\lambda_b\}=\tfrac43\delta_{ab}\mathbb I+2\sum_c d_{abc}\hat\lambda_c .
-$$
-Obtain $f_{abc}$ and $d_{abc}$ by tracing the corresponding product with $\hat\lambda_c$ and dividing by $4i$ or $4$, respectively. Orthogonality gives $\hat\rho=\mathbb I/3+\tfrac12\sum_a\mathrm{Tr}(\hat\rho\hat\lambda_a)\hat\lambda_a$.
+```
 
-A pulse is $e^{-i\varphi\hat G}$. For the named spin and squared-spin generators $\hat G^3=\hat G$, giving $\mathbb I-i\sin\varphi\hat G+(\cos\varphi-1)\hat G^2$. Spin rotations preserve the spin-coherent orbit of $|m=+1\rangle$. The quadratic pulse $e^{-i\varphi\hat F_y^2}$ couples the two extremal levels, and the traceless generators of $\hat F_x,\hat F_z,\hat F_y^2$ close to $\mathfrak{su}(3)$. In the computational basis $\hat X|k\rangle=|k+1\bmod3\rangle$, $\hat Z|k\rangle=\omega^k|k\rangle$, and $\hat Z\hat X=\omega\hat X\hat Z$, where $\omega=e^{2\pi i/3}$. The nine Weyl operators $\hat X^a\hat Z^b$ form an orthogonal operator basis. The discrete Fourier gate has entries $\omega^{jk}/\sqrt3$.
+Obtain $`f_{abc}`$ and $`d_{abc}`$ by tracing the corresponding product with $`\hat\lambda_c`$ and dividing by $`4i`$ or $`4`$, respectively. Orthogonality gives $`\hat\rho=\mathbb I/3+\tfrac12\sum_a\mathrm{Tr}(\hat\rho\hat\lambda_a)\hat\lambda_a`$.
+
+A pulse is $`e^{-i\varphi\hat G}`$. For the named spin and squared-spin generators $`\hat G^3=\hat G`$, giving $`\mathbb I-i\sin\varphi\hat G+(\cos\varphi-1)\hat G^2`$. Spin rotations preserve the spin-coherent orbit of $`|m=+1\rangle`$. The quadratic pulse $`e^{-i\varphi\hat F_y^2}`$ couples the two extremal levels, and the traceless generators of $`\hat F_x,\hat F_z,\hat F_y^2`$ close to $`\mathfrak{su}(3)`$. In the computational basis $`\hat X|k\rangle=|k+1\bmod3\rangle`$, $`\hat Z|k\rangle=\omega^k|k\rangle`$, and $`\hat Z\hat X=\omega\hat X\hat Z`$, where $`\omega=e^{2\pi i/3}`$. The nine Weyl operators $`\hat X^a\hat Z^b`$ form an orthogonal operator basis. The discrete Fourier gate has entries $`\omega^{jk}/\sqrt3`$.
 
 ### Registers and local gates
 
-The register space is $(\mathbb C^3)^{\otimes N}$. A ket has one axis of length 3 per site, and the first site is most significant when flattened. A density tensor lists all ket axes before all bra axes. For an ordered site tuple $S$, the matrix-free action contracts only the input indices in $S$,
-$$
+The register space is $`(\mathbb C^3)^{\otimes N}`$. A ket has one axis of length 3 per site, and the first site is most significant when flattened. A density tensor lists all ket axes before all bra axes. For an ordered site tuple $`S`$, the matrix-free action contracts only the input indices in $`S`$,
+
+```math
 \psi'_{\mathbf i_S,\mathbf i_{\bar S}}
 =\sum_{\mathbf j_S}U_{\mathbf i_S,\mathbf j_S}\psi_{\mathbf j_S,\mathbf i_{\bar S}} .
-$$
-The density operator evolves as $\hat U_S\hat\rho\hat U_S^\dagger$, with the conjugated matrix applied to the bra axes. The local matrix factor order follows the site tuple, including reversed or nonadjacent pairs. A controlled sum maps $|j,k\rangle$ to $|j,k+j\bmod3\rangle$. The exchange $\hat A=\sum_a\hat F_a\otimes\hat F_a$ has eigenvalues $(S(S+1)-4)/2$ for total spin $S=0,1,2$, giving $e^{-i\varphi\hat A}=\sum_S e^{-i\varphi(S(S+1)-4)/2}\hat P_S$.
+```
+
+The density operator evolves as $`\hat U_S\hat\rho\hat U_S^\dagger`$, with the conjugated matrix applied to the bra axes. The local matrix factor order follows the site tuple, including reversed or nonadjacent pairs. A controlled sum maps $`|j,k\rangle`$ to $`|j,k+j\bmod3\rangle`$. The exchange $`\hat A=\sum_a\hat F_a\otimes\hat F_a`$ has eigenvalues $`(S(S+1)-4)/2`$ for total spin $`S=0,1,2`$, giving $`e^{-i\varphi\hat A}=\sum_S e^{-i\varphi(S(S+1)-4)/2}\hat P_S`$.
 
 ### Parameter shifts and gradients
 
-For one occurrence of $e^{-i\varphi\hat G}$, expand the generator into spectral projectors. Holding all other gates fixed gives an expectation $f(\varphi)=\sum_{j,k}c_{jk}e^{i\varphi(g_j-g_k)}$. Embedding a gate in a register repeats its eigenvalues and preserves the gaps. For integer gaps contained in $\{1,\ldots,R\}$ the exact derivative is
-$$
+For one occurrence of $`e^{-i\varphi\hat G}`$, expand the generator into spectral projectors. Holding all other gates fixed gives an expectation $`f(\varphi)=\sum_{j,k}c_{jk}e^{i\varphi(g_j-g_k)}`$. Embedding a gate in a register repeats its eigenvalues and preserves the gaps. For integer gaps contained in $`\{1,\ldots,R\}`$ the exact derivative is
+
+```math
 f'(\varphi)=\sum_{\mu=1}^{2R}\frac{(-1)^{\mu-1}}{4R\sin^2(x_\mu/2)}f(\varphi+x_\mu),
 \qquad x_\mu=\frac{(2\mu-1)\pi}{2R}.
-$$
-Squared-spin generators use $R=1$, spin rotations and $\hat F_z\otimes\hat F_z$ use $R=2$, and the exchange uses $R=3$. For one positive gap $\Delta$, the rule is $\frac{\Delta}{2}[f(\varphi+\pi/(2\Delta))-f(\varphi-\pi/(2\Delta))]$. Arbitrary nonuniform gaps require a rule matched to that spectrum.
+```
 
-The gradients module provides a helper for named single-qutrit pulses and shift weights for custom integer-gap generators. If gates share a trainable parameter, sum the chain-rule contributions over the occurrences. For $\varphi_{lp}=b_{lp}+\sum_d w_{lpd}x_d$, the offset and weight derivatives are $\partial f/\partial\varphi_{lp}$ and $x_d\partial f/\partial\varphi_{lp}$. For a nonlinear loss $\mathcal L(f_1,\ldots,f_M)$, shift the expectations and contract their Jacobian with $\partial\mathcal L/\partial f_j$. JAX automatic differentiation can differentiate the complete differentiable calculation.
+Squared-spin generators use $`R=1`$, spin rotations and $`\hat F_z\otimes\hat F_z`$ use $`R=2`$, and the exchange uses $`R=3`$. For one positive gap $`\Delta`$, the rule is $`\frac{\Delta}{2}[f(\varphi+\pi/(2\Delta))-f(\varphi-\pi/(2\Delta))]`$. Arbitrary nonuniform gaps require a rule matched to that spectrum.
+
+The gradients module provides a helper for named single-qutrit pulses and shift weights for custom integer-gap generators. If gates share a trainable parameter, sum the chain-rule contributions over the occurrences. For $`\varphi_{lp}=b_{lp}+\sum_d w_{lpd}x_d`$, the offset and weight derivatives are $`\partial f/\partial\varphi_{lp}`$ and $`x_d\partial f/\partial\varphi_{lp}`$. For a nonlinear loss $`\mathcal L(f_1,\ldots,f_M)`$, shift the expectations and contract their Jacobian with $`\partial\mathcal L/\partial f_j`$. JAX automatic differentiation can differentiate the complete differentiable calculation.
 
 ### Open-system dynamics
 
-A quantum channel has Kraus form $\mathcal E(\hat\rho)=\sum_j\hat K_j\hat\rho\hat K_j^\dagger$ and preserves trace when $\sum_j\hat K_j^\dagger\hat K_j=\mathbb I$. The continuous-time Markovian model is
-$$
-\dot{\hat\rho}=-i[\hat H,\hat\rho]+\sum_j\gamma_j\bigl(\hat L_j\hat\rho\hat L_j^\dagger-\tfrac12\{\hat L_j^\dagger\hat L_j,\hat\rho\}\bigr).
-$$
-Cerber.jax applies the generator with RK4 or Arnoldi Krylov, or propagates with a full Liouvillian. It uses row-major vectorization, $\mathrm{vec}(\hat A\hat\rho\hat B)=(\hat A\otimes\hat B^T)\mathrm{vec}(\hat\rho)$. Dense Liouvillian storage scales as $81^N$, compared with $9^N$ entries in the density tensor. Convergence checks should vary time step or Krylov dimension and check trace, Hermiticity and positivity. Finite-step RK has no general complete-positivity guarantee.
+A quantum channel has Kraus form $`\mathcal E(\hat\rho)=\sum_j\hat K_j\hat\rho\hat K_j^\dagger`$ and preserves trace when $`\sum_j\hat K_j^\dagger\hat K_j=\mathbb I`$. The continuous-time Markovian model is
 
-Quantum trajectories evolve with $\hat H_{\mathrm{eff}}=\hat H-\frac i2\sum_j\gamma_j\hat L_j^\dagger\hat L_j$ between jumps. For a normalized conditional state the no-jump survival probability is its squared norm under this propagation. At a jump, channel weights are $\gamma_j\|\hat L_j|\psi\rangle\|^2$ and the updated ket is proportional to $\hat L_j|\psi\rangle$. The finite-step scheme uses first-order jump probabilities. The waiting-time scheme locates a survival-threshold crossing numerically. Averaging $M$ independent projectors estimates $\hat\rho$ with statistical error of order $M^{-1/2}$ in addition to integration error.
+```math
+\dot{\hat\rho}=-i[\hat H,\hat\rho]+\sum_j\gamma_j\bigl(\hat L_j\hat\rho\hat L_j^\dagger-\tfrac12\{\hat L_j^\dagger\hat L_j,\hat\rho\}\bigr).
+```
+
+Cerber.jax applies the generator with RK4 or Arnoldi Krylov, or propagates with a full Liouvillian. It uses row-major vectorization, $`\mathrm{vec}(\hat A\hat\rho\hat B)=(\hat A\otimes\hat B^T)\mathrm{vec}(\hat\rho)`$. Dense Liouvillian storage scales as $`81^N`$, compared with $`9^N`$ entries in the density tensor. Convergence checks should vary time step or Krylov dimension and check trace, Hermiticity and positivity. Finite-step RK has no general complete-positivity guarantee.
+
+Quantum trajectories evolve with $`\hat H_{\mathrm{eff}}=\hat H-\frac i2\sum_j\gamma_j\hat L_j^\dagger\hat L_j`$ between jumps. For a normalized conditional state the no-jump survival probability is its squared norm under this propagation. At a jump, channel weights are $`\gamma_j\|\hat L_j|\psi\rangle\|^2`$ and the updated ket is proportional to $`\hat L_j|\psi\rangle`$. The finite-step scheme uses first-order jump probabilities. The waiting-time scheme locates a survival-threshold crossing numerically. Averaging $`M`$ independent projectors estimates $`\hat\rho`$ with statistical error of order $`M^{-1/2}`$ in addition to integration error.
 
 ### Correlations and entanglement
 
-Across a cut $A|B$, $\hat\rho_A=\mathrm{Tr}_B\hat\rho_{AB}$. For a pure register the singular values $s_j$ of its coefficient matrix across the cut are Schmidt coefficients, and $s_j^2$ are the eigenvalues of $\hat\rho_A$. The entanglement entropy is $-\sum_j s_j^2\log_b(s_j^2)$ and the pure-state I-concurrence is $\sqrt{2(1-\mathrm{Tr}\hat\rho_A^2)}$. For a mixed register the reduced entropy can contain classical correlations and local mixedness. Partial transposition exchanges the bra and ket indices of $B$. Negativity is $(\|\hat\rho^{T_B}\|_1-1)/2$ and logarithmic negativity is $\log_b\|\hat\rho^{T_B}\|_1$. Positive negativity certifies entanglement. Zero negativity does not establish separability for a general two-qutrit mixed state. For $|\Phi_3\rangle=\sum_{k=0}^2|k,k\rangle/\sqrt3$, base-3 entropy and negativity both equal 1.
+Across a cut $`A|B`$, $`\hat\rho_A=\mathrm{Tr}_B\hat\rho_{AB}`$. For a pure register the singular values $`s_j`$ of its coefficient matrix across the cut are Schmidt coefficients, and $`s_j^2`$ are the eigenvalues of $`\hat\rho_A`$. The entanglement entropy is $`-\sum_j s_j^2\log_b(s_j^2)`$ and the pure-state I-concurrence is $`\sqrt{2(1-\mathrm{Tr}\hat\rho_A^2)}`$. For a mixed register the reduced entropy can contain classical correlations and local mixedness. Partial transposition exchanges the bra and ket indices of $`B`$. Negativity is $`(\|\hat\rho^{T_B}\|_1-1)/2`$ and logarithmic negativity is $`\log_b\|\hat\rho^{T_B}\|_1`$. Positive negativity certifies entanglement. Zero negativity does not establish separability for a general two-qutrit mixed state. For $`|\Phi_3\rangle=\sum_{k=0}^2|k,k\rangle/\sqrt3`$, base-3 entropy and negativity both equal 1.
 
 ### Effective qubits and level measurements
 
-Choose ordered magnetic levels $(a,b)$ and let $\hat V=|a\rangle\langle0|+|b\rangle\langle1|$ embed the logical qubit. A projective measurement with accepted outcome $\hat P=\hat V\hat V^\dagger$ retains coherence within the accepted pair. The unnormalized logical block is $\hat V^\dagger\hat\rho\hat V$. Its trace $p$ is the success probability, $1-p$ is the leakage probability, and division by $p$ yields the conditional state for $p>0$. Resolving the two levels individually and forgetting the outcome dephases their coherence. The deterministic level-discarding channel maps the excluded level $c$ to a chosen qubit state $\hat\sigma$, yielding $\hat V^\dagger\hat\rho\hat V+\langle c|\hat\rho|c\rangle\hat\sigma$.
+Choose ordered magnetic levels $`(a,b)`$ and let $`\hat V=|a\rangle\langle0|+|b\rangle\langle1|`$ embed the logical qubit. A projective measurement with accepted outcome $`\hat P=\hat V\hat V^\dagger`$ retains coherence within the accepted pair. The unnormalized logical block is $`\hat V^\dagger\hat\rho\hat V`$. Its trace $`p`$ is the success probability, $`1-p`$ is the leakage probability, and division by $`p`$ yields the conditional state for $`p>0`$. Resolving the two levels individually and forgetting the outcome dephases their coherence. The deterministic level-discarding channel maps the excluded level $`c`$ to a chosen qubit state $`\hat\sigma`$, yielding $`\hat V^\dagger\hat\rho\hat V+\langle c|\hat\rho|c\rangle\hat\sigma`$.
 
-Logical Pauli operators act within the pair. A physical gate preserves the encoding if it maps the pair into itself. The virtual spin-half reduction instead uses the spin-1 isometry into the symmetric two-qubit subspace and a partial trace, yielding $(\mathbb I+\langle\hat{\mathbf F}\rangle\cdot\hat{\boldsymbol\sigma})/2$.
+Logical Pauli operators act within the pair. A physical gate preserves the encoding if it maps the pair into itself. The virtual spin-half reduction instead uses the spin-1 isometry into the symmetric two-qubit subspace and a partial trace, yielding $`(\mathbb I+\langle\hat{\mathbf F}\rangle\cdot\hat{\boldsymbol\sigma})/2`$.
 
 ## Modules
 
@@ -327,12 +338,12 @@ ground states by Lanczos or full diagonalisation. Open systems (`open_system_dyn
 Lindblad equation for the density tensor by Runge-Kutta or Krylov (Arnoldi), with any representation, or by the exact
 propagator of the full Liouvillian (the three matrix representations), and quantum trajectories (fixed time step or waiting-time method) whose average is the density
 matrix. All open-system solvers agree with QuTiP's `mesolve` for registers of 1, 2 and 3 qutrits: the deterministic
-solvers to $10^{-8}$, the trajectory averages within four standard errors (`tests/test_open_system_equivalence.py`).
+solvers to $`10^{-8}`$, the trajectory averages within four standard errors (`tests/test_open_system_equivalence.py`).
 
 ## Verification against QuTiP
 
 Correctness is checked at two levels. The test suite (`tests/`, 497 tests) compares every function with QuTiP 5,
-with explicit dense Kronecker-product constructions and with analytic results, to $10^{-10}$ in double precision. The
+with explicit dense Kronecker-product constructions and with analytic results, to $`10^{-10}`$ in double precision. The
 independent verification suite (`verification/`) was written without access to the implementation, from the
 documented interface and CONVENTIONS.md only, with its own references in QuTiP and NumPy:
 
@@ -344,13 +355,13 @@ It writes `verification/VERIFICATION_REPORT.md`, listing each check, its referen
 largest deviation and the tolerance.
 
 The current report: all 89 checks in 15 areas pass (about 9100 random and analytic cases), with typical deviations
-of $10^{-15}$ to $10^{-14}$ for deterministic quantities, $2\times10^{-11}$ between the open-system solvers and QuTiP's
+of $`10^{-15}`$ to $`10^{-14}`$ for deterministic quantities, $`2\times10^{-11}`$ between the open-system solvers and QuTiP's
 `mesolve`, measured convergence orders 1.00, 2.00 and 4.00 for first- and second-order Trotter and fourth-order
 Runge-Kutta, and trajectory averages within three standard errors. To make sure the checks can fail, deliberately
 wrong functions were substituted during development (a flipped rotation sign, a reordered partial trace, a rescaled
 negativity, an always-true positivity test, a wrong Lie-algebra dimension); each was reported as a failure. In three
 places QuTiP itself was found less accurate than exact results (`fidelity` for a pure and a mixed state, `tracedist`
-of two kets, `negativity` with its default method, all at the $10^{-8}$ level); there the verification uses the exact
+of two kets, `negativity` with its default method, all at the $`10^{-8}`$ level); there the verification uses the exact
 formulas, with QuTiP as a looser cross-check.
 
 ## Benchmarks
@@ -417,9 +428,9 @@ one compiled call against a Python loop of matrix exponentials. QuTiP is faster 
 six qutrits), where the dispatch overhead of a compiled JAX call dominates; for Lindblad evolution, where its adaptive
 integrator with one sparse Liouvillian does less work than the fixed-step matrix-free integrator here; and for unitary
 evolution of chains on the CPU (adaptive integrator with a sparse Hamiltonian against Krylov steps of fixed size). On
-the GPU in single precision the Krylov propagator is five times faster than QuTiP at $N=10$. For a handful of
+the GPU in single precision the Krylov propagator is five times faster than QuTiP at $`N=10`$. For a handful of
 evaluations the one-off compilation (about 0.3 s) exceeds the whole QuTiP run. Some CPU timings of the entanglement
-case at $N=10$-$11$ were disturbed in this run (sporadic repeats of seconds, for both libraries); see BENCHMARKS.md.
+case at $`N=10`$-$`11`$ were disturbed in this run (sporadic repeats of seconds, for both libraries); see BENCHMARKS.md.
 
 ### Scaling with the number of qutrits on a laptop CPU
 
