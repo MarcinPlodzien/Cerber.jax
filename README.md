@@ -94,22 +94,27 @@ import jax.numpy as jnp
 ```python
 from cerberjax import states, gates, expectation_values
 
-state = states.prepare_basis_state(+1)                                        # |m=+1>
+state = states.prepare_basis_state(+1)                     # |m=+1>
 state = gates.apply_pulse_sequence(state, ("Fx", "Fz", "Fy2"), jnp.array([0.4, 1.1, 0.8]))
-print(expectation_values.get_populations(state))                              # p(+1), p(0), p(-1)
-print(expectation_values.get_spin_moments(state))                             # eight numbers that determine the state
+print(expectation_values.get_populations(state))           # p(+1), p(0), p(-1)
+print(expectation_values.get_spin_moments(state))          # eight numbers that determine the state
 ```
 
 ### Entanglement of a register
 
 ```python
-from cerberjax import multi_qutrit, two_qutrit_gates, qutrit_gate_set, entanglement_measures
+from cerberjax import entanglement_measures, multi_qutrit, qutrit_gate_set, two_qutrit_gates
 
-register = multi_qutrit.prepare_basis_product_state((+1, +1, +1))             # three qutrits, tensor of shape (3, 3, 3)
-register = multi_qutrit.apply_unitary_to_sites(register, qutrit_gate_set.get_fourier_gate(), (0,), False, "matrix_free")
-for target in (1, 2):                                                         # controlled sums give a GHZ state
-    register = multi_qutrit.apply_unitary_to_sites(register, two_qutrit_gates.get_controlled_sum_gate(), (0, target), False, "matrix_free")
-print(entanglement_measures.get_entanglement_entropy(register, (0,), 3.0))    # 1 in base three
+fourier = qutrit_gate_set.get_fourier_gate()
+controlled_sum = two_qutrit_gates.get_controlled_sum_gate()
+
+# three qutrits, tensor of shape (3, 3, 3); the gates prepare a GHZ state
+register = multi_qutrit.prepare_basis_product_state((+1, +1, +1))
+register = multi_qutrit.apply_unitary_to_sites(register, fourier, (0,), False, "matrix_free")
+for target in (1, 2):
+    register = multi_qutrit.apply_unitary_to_sites(
+        register, controlled_sum, (0, target), False, "matrix_free")
+print(entanglement_measures.get_entanglement_entropy(register, (0,), 3.0))      # 1 in base three
 ```
 
 ### Ground state and dynamics of a spin-1 chain
@@ -117,15 +122,20 @@ print(entanglement_measures.get_entanglement_entropy(register, (0,), 3.0))    # 
 ```python
 from cerberjax import closed_system_dynamics, operators
 
+# open Heisenberg chain of eight qutrits
 exchange = two_qutrit_gates.get_two_qutrit_coupling("exchange")
-terms = [((q, q + 1), exchange, 1.0) for q in range(7)]                       # open Heisenberg chain of eight qutrits
+terms = [((q, q + 1), exchange, 1.0) for q in range(7)]
 energy, ground_state = closed_system_dynamics.get_ground_state(
-    terms, 8, "lanczos", "matrix_free", krylov_dimension=60, number_of_restarts=3, key=jax.random.PRNGKey(0))
+    terms, 8, "lanczos", "matrix_free",
+    krylov_dimension=60, number_of_restarts=3, key=jax.random.PRNGKey(0))
 print(energy)
 
-state = multi_qutrit.prepare_basis_product_state((-1,) + (+1,) * 7)           # one spin turned over
-state = closed_system_dynamics.evolve_state(state, terms, 2.0, 0.1, "krylov", "matrix_free", krylov_dimension=20)
-print([round(float(multi_qutrit.get_local_expectation_value(state, operators.F_Z, (q,), False)), 3) for q in range(8)])
+# evolution after one spin is turned over: time 2.0 in steps of 0.1
+state = multi_qutrit.prepare_basis_product_state((-1,) + (+1,) * 7)
+state = closed_system_dynamics.evolve_state(
+    state, terms, 2.0, 0.1, "krylov", "matrix_free", krylov_dimension=20)
+for q in range(8):
+    print(q, multi_qutrit.get_local_expectation_value(state, operators.F_Z, (q,), False))
 ```
 
 ### Noise: master equation and quantum trajectories
@@ -133,15 +143,23 @@ print([round(float(multi_qutrit.get_local_expectation_value(state, operators.F_Z
 ```python
 from cerberjax import open_system_dynamics
 
+# two coupled qutrits with dephasing of both sites
 pair = multi_qutrit.prepare_basis_product_state((+1, -1))
-coupling, jumps = [((0, 1), exchange, 1.0)], [((0,), operators.F_Z, 0.1), ((1,), operators.F_Z, 0.1)]     # dephasing of both sites
+coupling = [((0, 1), exchange, 1.0)]
+jumps = [((0,), operators.F_Z, 0.1), ((1,), operators.F_Z, 0.1)]
+
+# master equation
 density = open_system_dynamics.evolve_density_tensor(
-    multi_qutrit.get_density_tensor(pair), coupling, jumps, 1.0, 0.01, "runge_kutta", "matrix_free")
+    multi_qutrit.get_density_tensor(pair), coupling, jumps, 1.0, 0.01,
+    "runge_kutta", "matrix_free")
 print(multi_qutrit.get_local_expectation_value(density, operators.F_Z, (0,), True))
 
+# the same quantity from 2000 quantum trajectories: mean and standard error
 trajectories = open_system_dynamics.evolve_trajectories(
-    jnp.broadcast_to(pair, (2000, 3, 3)), coupling, jumps, 1.0, 0.01, jax.random.PRNGKey(1), "waiting_time", "runge_kutta")
-print(open_system_dynamics.get_trajectory_average_of_expectation_values(trajectories, operators.F_Z, (0,)))   # mean, error
+    jnp.broadcast_to(pair, (2000, 3, 3)), coupling, jumps, 1.0, 0.01,
+    jax.random.PRNGKey(1), "waiting_time", "runge_kutta")
+print(open_system_dynamics.get_trajectory_average_of_expectation_values(
+    trajectories, operators.F_Z, (0,)))
 ```
 
 ### Training of a variational circuit
@@ -151,11 +169,15 @@ from cerberjax import state_metrics
 from cerberjax.variational import optimization, parametrized_circuits
 
 target = states.prepare_random_pure_state(jax.random.PRNGKey(5))
-def infidelity(angles):                                                       # angles of shape (layers, pulses)
-    return 1 - state_metrics.get_fidelity(target, parametrized_circuits.get_circuit_output_state(angles, ("Fx", "Fz", "Fy2"), None))
+pulses = ("Fx", "Fz", "Fy2")
 
-starts = jax.random.normal(jax.random.PRNGKey(6), (8, 2, 3))                  # eight random starts, two layers
-angles, history = optimization.minimize_independent_runs(infidelity, starts, steps=500, learning_rate=0.05)
+def get_infidelity(angles):                                # angles of shape (layers, pulses)
+    state = parametrized_circuits.get_circuit_output_state(angles, pulses, None)
+    return 1 - state_metrics.get_fidelity(target, state)
+
+starts = jax.random.normal(jax.random.PRNGKey(6), (8, 2, 3))      # eight starts, two layers
+angles, history = optimization.minimize_independent_runs(
+    get_infidelity, starts, steps=500, learning_rate=0.05)
 print(history[:, -1].min())
 ```
 
@@ -189,25 +211,25 @@ The [qutrit mathematics notebook](notebooks/qutrit_mathematics.ipynb) tests thes
 The ordered basis of a qutrit is
 
 ```math
-\big(|m{=}{+}1\rangle,\;|m{=}0\rangle,\;|m{=}{-}1\rangle\big),\qquad k=1-m\in\{0,1,2\} , \tag{1}
+\big(|m{=}{+}1\rangle,\;|m{=}0\rangle,\;|m{=}{-}1\rangle\big),\qquad k=1-m\in\{0,1,2\} , \qquad\qquad(1)
 ```
 
 where $`k`$ is the computational label. A pure state is normalised,
 
 ```math
-|\psi\rangle=\sum_{k}\psi_k|k\rangle,\qquad \sum_k|\psi_k|^2=1 , \tag{2}
+|\psi\rangle=\sum_{k}\psi_k|k\rangle,\qquad \sum_k|\psi_k|^2=1 , \qquad\qquad(2)
 ```
 
 and a mixed state is a positive operator with unit trace,
 
 ```math
-\hat\rho=\sum_jp_j|\psi_j\rangle\langle\psi_j|,\qquad \mathrm{Tr}\,\hat\rho=1 . \tag{3}
+\hat\rho=\sum_jp_j|\psi_j\rangle\langle\psi_j|,\qquad \mathrm{Tr}\,\hat\rho=1 . \qquad\qquad(3)
 ```
 
 Expectation values and populations are
 
 ```math
-\langle\hat A\rangle=\mathrm{Tr}(\hat\rho\hat A),\qquad p_k=\langle k|\hat\rho|k\rangle . \tag{4}
+\langle\hat A\rangle=\mathrm{Tr}(\hat\rho\hat A),\qquad p_k=\langle k|\hat\rho|k\rangle . \qquad\qquad(4)
 ```
 
 - A pure state has four real parameters.
@@ -218,31 +240,31 @@ With $`\hbar=1`$ the spin operators act as
 ```math
 \hat F_z|m\rangle=m|m\rangle,\qquad
 \hat F_\pm|m\rangle=\sqrt{2-m(m\pm1)}\,|m\pm1\rangle,\qquad
-\hat F_\pm=\hat F_x\pm i\hat F_y , \tag{5}
+\hat F_\pm=\hat F_x\pm i\hat F_y , \qquad\qquad(5)
 ```
 
 and generate the rotations
 
 ```math
-\hat R_{\mathbf n}(\theta)=e^{-i\theta\,\mathbf n\cdot\hat{\mathbf F}} . \tag{6}
+\hat R_{\mathbf n}(\theta)=e^{-i\theta\,\mathbf n\cdot\hat{\mathbf F}} . \qquad\qquad(6)
 ```
 
 All unitaries of a qutrit, up to a phase, are generated by the eight Gell-Mann matrices. Six of them are off-diagonal, one pair for each $`j<k`$,
 
 ```math
-\hat E_{jk}+\hat E_{kj},\qquad -i\big(\hat E_{jk}-\hat E_{kj}\big),\qquad \hat E_{jk}=|j\rangle\langle k| , \tag{7}
+\hat E_{jk}+\hat E_{kj},\qquad -i\big(\hat E_{jk}-\hat E_{kj}\big),\qquad \hat E_{jk}=|j\rangle\langle k| , \qquad\qquad(7)
 ```
 
 and two are diagonal,
 
 ```math
-\hat\lambda_3=\mathrm{diag}(1,-1,0),\qquad \hat\lambda_8=\tfrac{1}{\sqrt3}\,\mathrm{diag}(1,1,-2) . \tag{8}
+\hat\lambda_3=\mathrm{diag}(1,-1,0),\qquad \hat\lambda_8=\tfrac{1}{\sqrt3}\,\mathrm{diag}(1,1,-2) . \qquad\qquad(8)
 ```
 
 They are orthogonal,
 
 ```math
-\mathrm{Tr}(\hat\lambda_a\hat\lambda_b)=2\delta_{ab} . \tag{9}
+\mathrm{Tr}(\hat\lambda_a\hat\lambda_b)=2\delta_{ab} . \qquad\qquad(9)
 ```
 
 ### Operator algebra and gates
@@ -250,32 +272,32 @@ They are orthogonal,
 The spin operators obey
 
 ```math
-[\hat F_a,\hat F_b]=i\sum_c\varepsilon_{abc}\hat F_c,\qquad \sum_a\hat F_a^2=2\,\mathbb I . \tag{10}
+[\hat F_a,\hat F_b]=i\sum_c\varepsilon_{abc}\hat F_c,\qquad \sum_a\hat F_a^2=2\,\mathbb I . \qquad\qquad(10)
 ```
 
 The alignment operators are the symmetric products without trace,
 
 ```math
-\hat T_{ab}=\tfrac12\{\hat F_a,\hat F_b\}-\tfrac23\delta_{ab}\mathbb I,\qquad \sum_a\hat T_{aa}=0 . \tag{11}
+\hat T_{ab}=\tfrac12\{\hat F_a,\hat F_b\}-\tfrac23\delta_{ab}\mathbb I,\qquad \sum_a\hat T_{aa}=0 . \qquad\qquad(11)
 ```
 
 Three spin components and five independent alignment components determine the density matrix. The Gell-Mann matrices obey
 
 ```math
 [\hat\lambda_a,\hat\lambda_b]=2i\sum_cf_{abc}\hat\lambda_c,\qquad
-\{\hat\lambda_a,\hat\lambda_b\}=\tfrac43\delta_{ab}\mathbb I+2\sum_cd_{abc}\hat\lambda_c , \tag{12}
+\{\hat\lambda_a,\hat\lambda_b\}=\tfrac43\delta_{ab}\mathbb I+2\sum_cd_{abc}\hat\lambda_c , \qquad\qquad(12)
 ```
 
 with real structure constants $`f_{abc}`$ and $`d_{abc}`$, and the density matrix is
 
 ```math
-\hat\rho=\tfrac13\mathbb I+\tfrac12\sum_a\mathrm{Tr}(\hat\rho\hat\lambda_a)\,\hat\lambda_a . \tag{13}
+\hat\rho=\tfrac13\mathbb I+\tfrac12\sum_a\mathrm{Tr}(\hat\rho\hat\lambda_a)\,\hat\lambda_a . \qquad\qquad(13)
 ```
 
 A pulse with one of the named generators, a spin component or its square, has the closed form
 
 ```math
-e^{-i\varphi\hat G}=\mathbb I-i\sin\varphi\,\hat G+(\cos\varphi-1)\,\hat G^2,\qquad \hat G^3=\hat G . \tag{14}
+e^{-i\varphi\hat G}=\mathbb I-i\sin\varphi\,\hat G+(\cos\varphi-1)\,\hat G^2,\qquad \hat G^3=\hat G . \qquad\qquad(14)
 ```
 
 - Rotations of $`|{+}1\rangle`$ reach the spin-coherent states only.
@@ -285,19 +307,19 @@ e^{-i\varphi\hat G}=\mathbb I-i\sin\varphi\,\hat G+(\cos\varphi-1)\,\hat G^2,\qq
 The shift and clock gates of the computational gate set are
 
 ```math
-\hat X|k\rangle=|k+1\bmod3\rangle,\qquad \hat Z|k\rangle=\omega^k|k\rangle,\qquad \omega=e^{2\pi i/3} , \tag{15}
+\hat X|k\rangle=|k+1\bmod3\rangle,\qquad \hat Z|k\rangle=\omega^k|k\rangle,\qquad \omega=e^{2\pi i/3} , \qquad\qquad(15)
 ```
 
 with the commutation relation
 
 ```math
-\hat Z\hat X=\omega\hat X\hat Z . \tag{16}
+\hat Z\hat X=\omega\hat X\hat Z . \qquad\qquad(16)
 ```
 
 The nine products $`\hat X^a\hat Z^b`$ are an orthogonal operator basis. The Fourier gate has the elements
 
 ```math
-\langle j|\hat F_{\rm DFT}|k\rangle=\tfrac1{\sqrt3}\,\omega^{jk} . \tag{17}
+\langle j|\hat F_{\rm DFT}|k\rangle=\tfrac1{\sqrt3}\,\omega^{jk} . \qquad\qquad(17)
 ```
 
 ### Registers and local gates
@@ -305,37 +327,37 @@ The nine products $`\hat X^a\hat Z^b`$ are an orthogonal operator basis. The Fou
 A state of $`N`$ qutrits is stored as a tensor with one axis of length 3 for each site,
 
 ```math
-|\Psi\rangle=\sum_{i_0,\dots,i_{N-1}}\psi_{i_0\dots i_{N-1}}|i_0\dots i_{N-1}\rangle . \tag{18}
+|\Psi\rangle=\sum_{i_0,\dots,i_{N-1}}\psi_{i_0\dots i_{N-1}}|i_0\dots i_{N-1}\rangle . \qquad\qquad(18)
 ```
 
 A gate on the sites $`S`$ contracts only the axes of these sites,
 
 ```math
-\psi'_{\mathbf i_S,\mathbf i_{\bar S}}=\sum_{\mathbf j_S}U_{\mathbf i_S,\mathbf j_S}\,\psi_{\mathbf j_S,\mathbf i_{\bar S}} , \tag{19}
+\psi'_{\mathbf i_S,\mathbf i_{\bar S}}=\sum_{\mathbf j_S}U_{\mathbf i_S,\mathbf j_S}\,\psi_{\mathbf j_S,\mathbf i_{\bar S}} , \qquad\qquad(19)
 ```
 
 where $`\bar S`$ are the other sites. A density matrix changes as
 
 ```math
-\hat\rho'=\hat U_S\,\hat\rho\,\hat U_S^\dagger . \tag{20}
+\hat\rho'=\hat U_S\,\hat\rho\,\hat U_S^\dagger . \qquad\qquad(20)
 ```
 
 The controlled sum is
 
 ```math
-|j,k\rangle\to|j,\,k+j\bmod3\rangle . \tag{21}
+|j,k\rangle\to|j,\,k+j\bmod3\rangle . \qquad\qquad(21)
 ```
 
 The exchange of two qutrits has the eigenvalues
 
 ```math
-\hat{\mathbf F}_1\cdot\hat{\mathbf F}_2\;\to\;e_S=\tfrac12S(S+1)-2,\qquad S=0,1,2 , \tag{22}
+\hat{\mathbf F}_1\cdot\hat{\mathbf F}_2\;\to\;e_S=\tfrac12S(S+1)-2,\qquad S=0,1,2 , \qquad\qquad(22)
 ```
 
 and its gate is a sum over the projectors $`\hat P_S`$ on the total spin,
 
 ```math
-e^{-i\varphi\,\hat{\mathbf F}_1\cdot\hat{\mathbf F}_2}=\sum_{S=0}^{2}e^{-i\varphi e_S}\hat P_S . \tag{23}
+e^{-i\varphi\,\hat{\mathbf F}_1\cdot\hat{\mathbf F}_2}=\sum_{S=0}^{2}e^{-i\varphi e_S}\hat P_S . \qquad\qquad(23)
 ```
 
 - The order of the sites in $`S`$ is the order of the tensor factors of the gate. Reversed and distant pairs are allowed.
@@ -346,13 +368,13 @@ e^{-i\varphi\,\hat{\mathbf F}_1\cdot\hat{\mathbf F}_2}=\sum_{S=0}^{2}e^{-i\varph
 An expectation value depends on one gate angle as
 
 ```math
-f(\varphi)=\sum_{j,k}c_{jk}\,e^{i\varphi(g_j-g_k)} , \tag{24}
+f(\varphi)=\sum_{j,k}c_{jk}\,e^{i\varphi(g_j-g_k)} , \qquad\qquad(24)
 ```
 
 where $`g_j`$ are the eigenvalues of the generator. If all differences are integers up to $`R`$, the exact derivative follows from $`2R`$ shifted values,
 
 ```math
-f'(\varphi)=\sum_{\mu=1}^{2R}\frac{(-1)^{\mu-1}}{4R\sin^2(x_\mu/2)}\,f(\varphi+x_\mu),\qquad x_\mu=\frac{(2\mu-1)\pi}{2R} . \tag{25}
+f'(\varphi)=\sum_{\mu=1}^{2R}\frac{(-1)^{\mu-1}}{4R\sin^2(x_\mu/2)}\,f(\varphi+x_\mu),\qquad x_\mu=\frac{(2\mu-1)\pi}{2R} . \qquad\qquad(25)
 ```
 
 | generator | $`R`$ | shifted values |
@@ -364,14 +386,14 @@ f'(\varphi)=\sum_{\mu=1}^{2R}\frac{(-1)^{\mu-1}}{4R\sin^2(x_\mu/2)}\,f(\varphi+x
 Angles that depend linearly on given numbers $`x_d`$,
 
 ```math
-\varphi_{lp}=b_{lp}+\sum_dw_{lpd}\,x_d , \tag{26}
+\varphi_{lp}=b_{lp}+\sum_dw_{lpd}\,x_d , \qquad\qquad(26)
 ```
 
 have the derivatives
 
 ```math
 \frac{\partial f}{\partial b_{lp}}=\frac{\partial f}{\partial\varphi_{lp}},\qquad
-\frac{\partial f}{\partial w_{lpd}}=x_d\,\frac{\partial f}{\partial\varphi_{lp}} . \tag{27}
+\frac{\partial f}{\partial w_{lpd}}=x_d\,\frac{\partial f}{\partial\varphi_{lp}} . \qquad\qquad(27)
 ```
 
 - The contributions of gates that share a parameter are added.
@@ -382,31 +404,31 @@ have the derivatives
 A channel has the Kraus form
 
 ```math
-\mathcal E(\hat\rho)=\sum_j\hat K_j\hat\rho\hat K_j^\dagger,\qquad \sum_j\hat K_j^\dagger\hat K_j=\mathbb I . \tag{28}
+\mathcal E(\hat\rho)=\sum_j\hat K_j\hat\rho\hat K_j^\dagger,\qquad \sum_j\hat K_j^\dagger\hat K_j=\mathbb I . \qquad\qquad(28)
 ```
 
 The master equation is
 
 ```math
-\dot{\hat\rho}=-i[\hat H,\hat\rho]+\sum_j\gamma_j\Big(\hat L_j\hat\rho\hat L_j^\dagger-\tfrac12\{\hat L_j^\dagger\hat L_j,\hat\rho\}\Big) , \tag{29}
+\dot{\hat\rho}=-i[\hat H,\hat\rho]+\sum_j\gamma_j\Big(\hat L_j\hat\rho\hat L_j^\dagger-\tfrac12\{\hat L_j^\dagger\hat L_j,\hat\rho\}\Big) , \qquad\qquad(29)
 ```
 
 with the jump operators $`\hat L_j`$ and the rates $`\gamma_j`$. Superoperators use the row-major convention
 
 ```math
-\mathrm{vec}(\hat A\hat\rho\hat B)=(\hat A\otimes\hat B^T)\,\mathrm{vec}(\hat\rho) . \tag{30}
+\mathrm{vec}(\hat A\hat\rho\hat B)=(\hat A\otimes\hat B^T)\,\mathrm{vec}(\hat\rho) . \qquad\qquad(30)
 ```
 
 Quantum trajectories evolve between jumps with
 
 ```math
-\hat H_{\rm eff}=\hat H-\tfrac i2\sum_j\gamma_j\hat L_j^\dagger\hat L_j , \tag{31}
+\hat H_{\rm eff}=\hat H-\tfrac i2\sum_j\gamma_j\hat L_j^\dagger\hat L_j , \qquad\qquad(31)
 ```
 
 and a jump of type $`j`$ has the weight and the effect
 
 ```math
-w_j=\gamma_j\,\|\hat L_j|\psi\rangle\|^2,\qquad |\psi\rangle\to\frac{\hat L_j|\psi\rangle}{\|\hat L_j|\psi\rangle\|} . \tag{32}
+w_j=\gamma_j\,\|\hat L_j|\psi\rangle\|^2,\qquad |\psi\rangle\to\frac{\hat L_j|\psi\rangle}{\|\hat L_j|\psi\rangle\|} . \qquad\qquad(32)
 ```
 
 - The statistical error of an average over $`M`$ trajectories decreases as $`M^{-1/2}`$.
@@ -418,31 +440,31 @@ w_j=\gamma_j\,\|\hat L_j|\psi\rangle\|^2,\qquad |\psi\rangle\to\frac{\hat L_j|\p
 The reduced state of a part $`A`$ of the register is
 
 ```math
-\hat\rho_A=\mathrm{Tr}_B\,\hat\rho_{AB} . \tag{33}
+\hat\rho_A=\mathrm{Tr}_B\,\hat\rho_{AB} . \qquad\qquad(33)
 ```
 
 For a pure state the Schmidt coefficients $`s_j`$ are the singular values of the amplitudes across the cut. The entanglement entropy with logarithms of base $`b`$ is
 
 ```math
-S_A=-\sum_js_j^2\log_b s_j^2 , \tag{34}
+S_A=-\sum_js_j^2\log_b s_j^2 , \qquad\qquad(34)
 ```
 
 and the concurrence is
 
 ```math
-C=\sqrt{2\,(1-\mathrm{Tr}\,\hat\rho_A^2)} . \tag{35}
+C=\sqrt{2\,(1-\mathrm{Tr}\,\hat\rho_A^2)} . \qquad\qquad(35)
 ```
 
 For mixed states the partial transpose on $`B`$ gives the negativity and the logarithmic negativity,
 
 ```math
-\mathcal N=\tfrac12\big(\|\hat\rho^{T_B}\|_1-1\big),\qquad E_{\mathcal N}=\log_b\|\hat\rho^{T_B}\|_1 . \tag{36}
+\mathcal N=\tfrac12\big(\|\hat\rho^{T_B}\|_1-1\big),\qquad E_{\mathcal N}=\log_b\|\hat\rho^{T_B}\|_1 . \qquad\qquad(36)
 ```
 
 The maximally entangled pair
 
 ```math
-|\Phi_3\rangle=\tfrac1{\sqrt3}\sum_{k=0}^2|k,k\rangle \tag{37}
+|\Phi_3\rangle=\tfrac1{\sqrt3}\sum_{k=0}^2|k,k\rangle \qquad\qquad(37)
 ```
 
 has entropy 1 in base three and negativity 1.
@@ -455,25 +477,25 @@ has entropy 1 in base three and negativity 1.
 Two levels $`a`$ and $`b`$ of a qutrit form a qubit. The embedding is
 
 ```math
-\hat V=|a\rangle\langle0|+|b\rangle\langle1| . \tag{38}
+\hat V=|a\rangle\langle0|+|b\rangle\langle1| . \qquad\qquad(38)
 ```
 
 A measurement that accepts these two levels has the success probability and the conditional state
 
 ```math
-p=\mathrm{Tr}(\hat V^\dagger\hat\rho\hat V),\qquad \hat\rho_{\rm qubit}=\tfrac1p\,\hat V^\dagger\hat\rho\hat V . \tag{39}
+p=\mathrm{Tr}(\hat V^\dagger\hat\rho\hat V),\qquad \hat\rho_{\rm qubit}=\tfrac1p\,\hat V^\dagger\hat\rho\hat V . \qquad\qquad(39)
 ```
 
 The leakage probability is $`1-p`$. The level-discarding channel assigns the population of the third level $`c`$ to a chosen qubit state $`\hat\sigma`$,
 
 ```math
-\hat\rho\to\hat V^\dagger\hat\rho\hat V+\langle c|\hat\rho|c\rangle\,\hat\sigma . \tag{40}
+\hat\rho\to\hat V^\dagger\hat\rho\hat V+\langle c|\hat\rho|c\rangle\,\hat\sigma . \qquad\qquad(40)
 ```
 
 A spin 1 is also the symmetric state of two spins 1/2. Each of them has the reduced state
 
 ```math
-\hat\rho_{1/2}=\tfrac12\big(\mathbb I+\langle\hat{\mathbf F}\rangle\cdot\hat{\boldsymbol\sigma}\big) , \tag{41}
+\hat\rho_{1/2}=\tfrac12\big(\mathbb I+\langle\hat{\mathbf F}\rangle\cdot\hat{\boldsymbol\sigma}\big) , \qquad\qquad(41)
 ```
 
 with the Pauli matrices $`\hat{\boldsymbol\sigma}`$.
@@ -483,13 +505,13 @@ with the Pauli matrices $`\hat{\boldsymbol\sigma}`$.
 A ring of three qutrits has the spin-1 AKLT Hamiltonian with a field gradient ([Affleck et al. 1987](https://doi.org/10.1103/PhysRevLett.59.799)),
 
 ```math
-\hat H(h)=J\sum_{(i,j)\in\{(0,1),(1,2),(2,0)\}}\hat P^{(2)}_{ij}-h\,(\hat F^z_0-\hat F^z_2) . \tag{42}
+\hat H(h)=J\sum_{(i,j)\in\{(0,1),(1,2),(2,0)\}}\hat P^{(2)}_{ij}-h\,(\hat F^z_0-\hat F^z_2) . \qquad\qquad(42)
 ```
 
 The projector on total spin 2 of a pair is
 
 ```math
-\hat P^{(2)}_{ij}=\tfrac16\big(\hat X_{ij}^2+3\hat X_{ij}+2\,\mathbb I\big),\qquad \hat X_{ij}=\hat{\mathbf F}_i\cdot\hat{\mathbf F}_j . \tag{43}
+\hat P^{(2)}_{ij}=\tfrac16\big(\hat X_{ij}^2+3\hat X_{ij}+2\,\mathbb I\big),\qquad \hat X_{ij}=\hat{\mathbf F}_i\cdot\hat{\mathbf F}_j . \qquad\qquad(43)
 ```
 
 - The ground-state energy is zero without the field.
