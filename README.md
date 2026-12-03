@@ -61,7 +61,7 @@
 | | |
 |:-:|:-:|
 | ![Energy gap of Heisenberg rings](notebooks/figures/haldane_gap.png) | ![Growth of the entanglement entropy in a chain](notebooks/figures/entanglement_growth.png) |
-| Energy gap of Heisenberg rings against the inverse length. The gap of the spin-1 chain stays open (dotted line), and the gap of the spin-1/2 chain closes. [Spin chains](notebooks/spin_one_chains.ipynb) | Entropy of one half of a spin-1 Heisenberg chain after the start in a product state. Dotted lines are upper bounds. [Many qutrits](notebooks/quantum_information_of_many_qutrits.ipynb) |
+| Energy gap of Heisenberg rings against the inverse length. The dotted line is the published gap of the infinite spin-1 chain. [Spin chains](notebooks/spin_one_chains.ipynb) | Entropy of one half of a spin-1 Heisenberg chain after the start in a product state. Dotted lines are upper bounds. [Many qutrits](notebooks/quantum_information_of_many_qutrits.ipynb) |
 | ![Violation of a Bell inequality by two qutrits](notebooks/figures/qutrit_bell_inequality.png) | ![Reconstructed density matrices of one qutrit](notebooks/figures/state_tomography.png) |
 | Violation of a Bell inequality for two qutrits. The classical bound is 2. [Many qutrits](notebooks/quantum_information_of_many_qutrits.ipynb) | Density matrix of one qutrit reconstructed from simulated measurements by three methods. [Tomography](notebooks/state_tomography_of_one_qutrit.ipynb) |
 
@@ -198,12 +198,12 @@ preview of GitHub does not load, the link in the last column opens the same note
 | [Spin-one chains](notebooks/spin_one_chains.ipynb) | Haldane gap, AKLT state, string order, spins 1/2 at the ends, bilinear-biquadratic chain | [nbviewer](https://nbviewer.org/github/MarcinPlodzien/Cerber.jax/blob/main/notebooks/spin_one_chains.ipynb) |
 | [Variational circuits with qutrits](notebooks/variational_circuits_tutorial.ipynb) | layered circuits, gradients, ground states of chains with up to six qutrits | [nbviewer](https://nbviewer.org/github/MarcinPlodzien/Cerber.jax/blob/main/notebooks/variational_circuits_tutorial.ipynb) |
 | [Variational circuits for three qutrits](notebooks/variational_qutrit_circuits.ipynb) | AKLT and Heisenberg models in a field against exact diagonalisation | [nbviewer](https://nbviewer.org/github/MarcinPlodzien/Cerber.jax/blob/main/notebooks/variational_qutrit_circuits.ipynb) |
-| [Qutrit mathematics](notebooks/qutrit_mathematics.ipynb) | numerical test of the equations below | [nbviewer](https://nbviewer.org/github/MarcinPlodzien/Cerber.jax/blob/main/notebooks/qutrit_mathematics.ipynb) |
+| [Qutrit mathematics](notebooks/qutrit_mathematics.ipynb) | numerical test of the main equations below | [nbviewer](https://nbviewer.org/github/MarcinPlodzien/Cerber.jax/blob/main/notebooks/qutrit_mathematics.ipynb) |
 | [Dynamics benchmarks](notebooks/dynamics_benchmarks.ipynb) | comparison with QuTiP and Dynamiqs | [nbviewer](https://nbviewer.org/github/MarcinPlodzien/Cerber.jax/blob/main/notebooks/dynamics_benchmarks.ipynb) |
 
 ## Qutrit mathematics
 
-The [qutrit mathematics notebook](notebooks/qutrit_mathematics.ipynb) tests these relations numerically with Cerber.jax.
+The [qutrit mathematics notebook](notebooks/qutrit_mathematics.ipynb) tests the main relations numerically with Cerber.jax.
 [CONVENTIONS.md](CONVENTIONS.md) lists all conventions together with the test that checks each of them.
 
 ### Basis, states and representations
