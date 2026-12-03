@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cerberjax"
+version = "0.1.0"
+description = "A JAX library for spin-1 qutrits: gates, spin moments, channels, Lindblad dynamics, ensembles, matrix-free N-qutrit registers, entanglement, variational pulse sequences"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+authors = [{name = "Marcin Płodzień"}]
+keywords = ["qutrit", "spin-1", "jax", "quantum simulation", "open quantum systems", "variational quantum circuits"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License",
+    "Topic :: Scientific/Engineering :: Physics",
+]
+dependencies = ["jax", "numpy", "scipy", "optax"]
+
+[project.urls]
+Repository = "https://github.com/MarcinPlodzien/Cerber.jax"
+
+[project.optional-dependencies]
+test = ["pytest", "qutip>=5"]
+benchmarks = ["qutip>=5", "matplotlib"]
+notebooks = ["jupyter", "matplotlib", "sympy", "pandas", "tabulate"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
