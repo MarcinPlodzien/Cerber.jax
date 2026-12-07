@@ -23,7 +23,7 @@ from cerberjax.configuration import COMPLEX_DTYPE, REAL_DTYPE
 COMPILE_EVENT = "/jax/core/compile/backend_compile_duration"
 QUADRATIC = parametrized_circuits.STANDARD_LAYERS["quadratic"]
 ROTATIONS = parametrized_circuits.STANDARD_LAYERS["rotations"]
-QRAKEN_SOURCE = pathlib.Path(__file__).resolve().parents[3] / "Qraken.jax" / "src"
+QRAKEN_SOURCE = pathlib.Path(__file__).resolve().parents[2] / "Qraken.jax" / "src"   # Libraries/Qraken.jax beside Libraries/Cerber.jax
 
 
 @contextlib.contextmanager
