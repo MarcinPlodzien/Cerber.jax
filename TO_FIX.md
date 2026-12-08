@@ -470,3 +470,36 @@ Logs and scripts: Libraries/HANDOFF_speed_fix_2026-12-06_artifacts/bench_rerun/ 
 - Item 26: three-site chain, level 4 no faster than level 3 (N = 12: 79 ms against 68 ms; N = 10: 3.5 against 3.2
   ms). The bullet in 18.5 that said merging still helps three-site terms was wrong and is replaced by the measurement.
 - tests/test_source_rules.py: 3 passed.
+
+### 2026-12-07 17:30 - jax.scipy.linalg.expm loses up to 1e-9 just below its scaling thresholds; replaced by `cerberjax.matrix_exponential.expm`
+
+Found by an independent comparison of Quimera.jax with QuTiP: D(1.5 - 0.7i) on 12 Fock levels differed from
+`qutip.displace` by 1.5e-10. QuTiP, `scipy.linalg.expm` and a 50-digit mpmath reference agree to 1e-16; the
+difference is in `jax.scipy.linalg.expm` (jax 0.12.1), which every library of the family uses.
+
+Smallest reproduction:
+
+```python
+import os; os.environ["JAX_ENABLE_X64"] = "1"
+import numpy as np, jax, jax.numpy as jnp, scipy.linalg
+a = np.diag(np.sqrt(np.arange(1, 12)), 1); G = a.T - a; G = 10.7 * G / np.linalg.norm(G, 1)
+print(np.abs(np.asarray(jax.scipy.linalg.expm(jnp.asarray(G))) - scipy.linalg.expm(G)).max())   # 1.4e-10
+```
+
+Cause: jax computes the number of squarings as `floor(log2(||A||_1 / theta_13))` (`_calc_P_Q` in
+`jax/_src/scipy/linalg.py`); Higham (2005) requires `ceil`. For 1-norms between 2^k theta_13 and 2^(k+1) theta_13
+(theta_13 = 5.37) it scales one step too little and evaluates the Pade-13 approximant at norms up to 2 theta_13.
+Measured error against scipy: 2e-15 at ||A||_1 = 5, 8e-14 at 8, 2e-11 at 10, 1e-10 at 10.7, 3e-15 at 10.8, 2e-10 at
+21.4, 7e-10 at 42.9. Banded and tridiagonal matrices show it (displacement and squeezing generators, Krylov and Lanczos
+projections: 6-9 % of random tridiagonal cases above 1e-13, worst 4e-10); random dense Hermitian matrices rarely
+(worst 2e-14). The result stays unitary; only its value is off. Physics results are not affected at any visible level,
+but the docstrings that call these exponentials "exact to rounding" were not true for such inputs.
+
+Fix: `cerberjax.matrix_exponential.expm` chooses s = ceil(log2(||A||_1 / theta)) itself, calls jax.scipy.linalg.expm on A / 2^s (where jax adds no
+scaling of its own) and squares s times in a fixed-length lax.scan with lax.cond, as jax's own squaring loop does, so
+it compiles once and differentiates in both modes. Every call of jax.scipy.linalg.expm in src/ now goes through it.
+Worst error over the same test matrices: 1.1e-9 -> 5.7e-15 (displacement type), 5.4e-11 -> 9.2e-15 (tridiagonal);
+unchanged at 1e-15 for dense Hermitian and non-normal matrices. Cost: at most one more matrix product.
+
+Test: `tests/test_matrix_exponential.py` (agreement with scipy below and above each threshold, Krylov-like
+tridiagonal matrices, reverse = forward = finite-difference derivatives with one compilation, batches, zero matrix).

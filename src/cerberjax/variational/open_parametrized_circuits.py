@@ -49,7 +49,7 @@ Larmor angular frequency of the rotation pulses.
 
 Integration methods
 -------------------
-"matrix_exponential" evaluates S(phi) with jax.scipy.linalg.expm (exact to rounding). "dyson_expansion" treats the
+"matrix_exponential" evaluates S(phi) with matrix_exponential.expm (exact to rounding). "dyson_expansion" treats the
 control exactly and the background Liouvillian L_0 = -i [H_b, .] + D to first order in the interaction picture, on n
 substeps of duration tau/n. In the eigenbasis of the control superoperator, -i [G, .] = -i Delta with
 Delta_ab = g_i - g_j (eigenvalue differences of G), a substep with angle psi = phi_red/n and duration delta = tau/n is
@@ -107,6 +107,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
+from .. import matrix_exponential
 from .. import configuration
 from .. import type_checks
 from ..operators import GENERATORS
@@ -209,7 +210,7 @@ def get_open_pulse_superoperator(generator_name: str, angle: Array, pulse_model:
                                        - jnp.kron(identity, hamiltonian_times_duration.T))
                                 + duration * pulse_model["dissipator"]
                                 + dephasing_weight * get_pulse_dephasing_dissipator(generator_name))
-    return jax.scipy.linalg.expm(generator_times_duration)
+    return matrix_exponential.expm(generator_times_duration)
 
 
 def _get_function_of_phase_difference(phase_difference: Array) -> Array:

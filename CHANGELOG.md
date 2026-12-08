@@ -2,6 +2,11 @@
 
 ## 0.1.0 (2026-12-07)
 
+### Fixed after the first commit (2026-12-07)
+- Matrix exponentials are accurate to rounding again: `jax.scipy.linalg.expm` (jax 0.12.1) scales one step too
+  little and loses up to 1e-9 for 1-norms just below 2^k * 10.74; every call now goes through `cerberjax.matrix_exponential.expm`
+  (TO_FIX.md, 2026-12-07 17:30).
+
 First release. Defects found and fixed during development are recorded in TO_FIX.md.
 
 ### Design rules

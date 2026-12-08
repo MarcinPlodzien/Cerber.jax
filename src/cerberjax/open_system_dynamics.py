@@ -23,7 +23,7 @@ entries, N <= 3-4), "sparse_matrix_jax" (compressed sparse rows inside jit, CPU 
 "sparse_matrix_scipy" (scipy CSR on the CPU; products through jax.pure_callback, no derivatives).
 solver "runge_kutta" (any representation): classical fourth-order Runge-Kutta; error O(dt^4).
 solver "full_matrix" (matrix representations): the exact one-step propagator exp(dt L): "dense_matrix" by
-jax.scipy.linalg.expm, computed once per call; "sparse_matrix_jax" by Taylor series on norm-bounded sub-steps inside
+matrix_exponential.expm, computed once per call; "sparse_matrix_jax" by Taylor series on norm-bounded sub-steps inside
 jit; "sparse_matrix_scipy" by scipy's expm_multiply on the CPU (adaptive, usually faster there).
 solver "krylov" (any representation; keyword argument krylov_dimension): one Arnoldi projection of vec(rho) per
 step, error decreasing faster than exponentially in the Krylov dimension.
@@ -86,6 +86,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
+from . import matrix_exponential
 from . import configuration
 from . import type_checks
 from . import closed_system_dynamics
@@ -129,7 +130,7 @@ def evolve_density_tensor(density_tensor: Array, hamiltonian_terms, jump_terms, 
     solver "runge_kutta" (any representation, no keyword arguments): classical RK4 inside jax.lax.scan with the fused
         matrix-free right-hand side ("matrix_free") or the full Liouvillian; error O(dt^4).
     solver "full_matrix" (no keyword arguments): representation "dense_matrix": P = exp(dt L) once
-        (jax.scipy.linalg.expm of the 9^N x 9^N Liouvillian), applied number_of_steps times, memory 81^N entries;
+        (matrix_exponential.expm of the 9^N x 9^N Liouvillian), applied number_of_steps times, memory 81^N entries;
         "sparse_matrix_jax": Taylor series on sub-steps with dt B / s <= 3, B an upper bound of ||L||_1 from the local
         terms (operators and rates must be concrete), each series stopped below machine epsilon (as in Al-Mohy and
         Higham's expm_multiply), products with the compressed-row Liouvillian, inside jit (CPU or GPU);
@@ -203,7 +204,7 @@ def evolve_density_tensor(density_tensor: Array, hamiltonian_terms, jump_terms, 
         def propagate(initial, operand, step_length, sub_steps):
             flat = initial.reshape(-1)
             if representation == multi_qutrit.DENSE_MATRIX:
-                propagator = jax.scipy.linalg.expm(step_length * operand)
+                propagator = matrix_exponential.expm(step_length * operand)
 
                 def one_step(current, _):
                     return propagator @ current, None
@@ -326,9 +327,9 @@ def _get_arnoldi_decomposition(action, start_vector: Array, krylov_dimension: in
 def _apply_arnoldi_exponential(action, vector: Array, time_step, krylov_dimension: int):
     """exp(time_step A) vector by one Arnoldi projection of dimension m: beta V^T exp(time_step H) e_1, with the
     a-posteriori error estimate beta h_{m+1,m} |[exp(time_step H)]_{m,1}| (Saad 1992). exp of the small m x m
-    Hessenberg matrix by jax.scipy.linalg.expm. Returns (result, error estimate)."""
+    Hessenberg matrix by matrix_exponential.expm. Returns (result, error estimate)."""
     basis, hessenberg, next_element, norm = _get_arnoldi_decomposition(action, vector, krylov_dimension)
-    exponential = jax.scipy.linalg.expm(time_step * hessenberg)
+    exponential = matrix_exponential.expm(time_step * hessenberg)
     coefficients = exponential[:, 0]
     return norm * (coefficients @ basis), norm * jnp.abs(next_element) * jnp.abs(coefficients[-1])
 
@@ -363,7 +364,7 @@ def _get_arnoldi_exponential_with_adjoint(make_action, krylov_dimension: int, ba
     def _forward(vector, operand, time):
         basis, hessenberg, next_element, norm = _get_arnoldi_decomposition(make_action(operand), vector,
                                                                            krylov_dimension)
-        coefficients = jax.scipy.linalg.expm(time * hessenberg)[:, 0]
+        coefficients = matrix_exponential.expm(time * hessenberg)[:, 0]
         result = norm * (coefficients @ basis)
         return result, norm * jnp.abs(next_element) * jnp.abs(coefficients[-1]), (basis, hessenberg, norm)
 
@@ -388,13 +389,13 @@ def _get_arnoldi_exponential_with_adjoint(make_action, krylov_dimension: int, ba
         adjoint_basis, adjoint_hessenberg, _, adjoint_norm = _get_arnoldi_decomposition(
             transposed_action, adjoint_start, krylov_dimension)
         adjoint_scale = jnp.where(nonzero, adjoint_norm, 0.0)
-        vector_cotangent = adjoint_scale * (jax.scipy.linalg.expm(time * adjoint_hessenberg)[:, 0] @ adjoint_basis)
+        vector_cotangent = adjoint_scale * (matrix_exponential.expm(time * adjoint_hessenberg)[:, 0] @ adjoint_basis)
         size = krylov_dimension
         block = jnp.zeros((2 * size, 2 * size), dtype=COMPLEX_DTYPE)
         block = block.at[:size, :size].set(adjoint_hessenberg)
         block = block.at[0, size].set(1.0)
         block = block.at[size:, size:].set(hessenberg.T)
-        integral = jax.scipy.linalg.expm(time * block)[:size, size:]
+        integral = matrix_exponential.expm(time * block)[:size, size:]
         weighted = integral.T @ adjoint_basis                          # row j: sum_i Y_ij w_i
         scale = adjoint_scale * norm
 
@@ -419,7 +420,7 @@ def evolve_density_tensor_with_krylov(density_tensor: Array, hamiltonian_terms, 
 
     One step: Arnoldi with m = krylov_dimension on vec(rho) (the generator is not Hermitian, so Lanczos does not
     apply) gives the basis V and the upper Hessenberg matrix H; vec(rho) -> ||vec(rho)|| V^T exp(dt H) e_1, with the
-    m x m exponential by jax.scipy.linalg.expm. The error per step decreases faster than exponentially in m once m
+    m x m exponential by matrix_exponential.expm. The error per step decreases faster than exponentially in m once m
     exceeds dt ||L||; the a-posteriori estimate h_{m+1,m} |[exp(dt H)]_{m,1}| ||vec(rho)|| is summed over the steps
     and returned. representation: any of multi_qutrit.REPRESENTATIONS ("matrix_free": the fused right-hand side,
     memory about m + a few density tensors, O(m 9^N); otherwise the full Liouvillian).

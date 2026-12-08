@@ -42,7 +42,7 @@ Methods (one step of length dt each)
                 unitary, no renormalisation, the norm drift is returned by evolve_state_with_runge_kutta. The only
                 method that accepts a time-dependent Hamiltonian (a callable s -> list of terms).
 "full_matrix"   exact one-step propagator exp(-i H dt) of the full 3^N x 3^N Hamiltonian: representation
-                "dense_matrix" by jax.scipy.linalg.expm, computed once per call (9^N entries, N <= 7-8, error =
+                "dense_matrix" by matrix_exponential.expm, computed once per call (9^N entries, N <= 7-8, error =
                 rounding); "sparse_matrix_jax" by Taylor series on norm-bounded sub-steps with compressed-row
                 products inside jit (CPU or GPU, N <= 12); "sparse_matrix_scipy" by scipy.sparse.linalg.expm_multiply
                 at every step (adaptive, usually faster on the CPU; CPU only, through jax.pure_callback, no
@@ -106,6 +106,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
+from . import matrix_exponential
 from . import configuration
 from . import type_checks
 from . import multi_qutrit
@@ -274,13 +275,13 @@ def check_hamiltonian_is_hermitian(hamiltonian_terms, register, method: str) -> 
 
 
 def _get_term_unitaries(hamiltonian_terms, time_step):
-    """[(sites, exp(-i time_step c O)), ...] for every term, each exponentiated exactly by jax.scipy.linalg.expm of its
+    """[(sites, exp(-i time_step c O)), ...] for every term, each exponentiated exactly by matrix_exponential.expm of its
     small operator (3^k x 3^k; scaling and squaring, exact to rounding). Needs Hermitian O and real c (checked by the
     callers); differentiable in time_step, c and O, also at repeated eigenvalues (fused groups such as F.F or F_z^2
     are degenerate, where the derivative of an eigendecomposition is NaN)."""
     unitaries = []
     for sites, operator, coefficient in hamiltonian_terms:
-        unitary = jax.scipy.linalg.expm(-1j * time_step * coefficient * jnp.asarray(operator))
+        unitary = matrix_exponential.expm(-1j * time_step * coefficient * jnp.asarray(operator))
         unitaries.append((tuple(int(site) for site in sites), unitary))
     return unitaries
 
@@ -511,7 +512,7 @@ def _get_krylov_step_with_adjoint(description: tuple, dimension: int, backward_m
         action = _get_action_of_operand(description, operand, current.shape)
         basis, alphas, betas, last_beta, norm, _ = _run_lanczos(action, current, dimension, "zero")
         tridiagonal = _get_tridiagonal_matrix(alphas, betas)
-        coefficients = jax.scipy.linalg.expm(-1j * step * tridiagonal)[:, 0]
+        coefficients = matrix_exponential.expm(-1j * step * tridiagonal)[:, 0]
         following = (norm * (coefficients @ basis)).reshape(current.shape)
         return following, norm * last_beta * jnp.abs(coefficients[-1]), (basis, tridiagonal, norm)
 
@@ -536,7 +537,7 @@ def _get_krylov_step_with_adjoint(description: tuple, dimension: int, backward_m
         adjoint_scale = jnp.where(nonzero, adjoint_start_norm, 0.0)
         adjoint_tridiagonal = _get_tridiagonal_matrix(adjoint_alphas, adjoint_betas)
         # state cotangent conj(phi(0)), phi(0) = exp(i dt H) conj(g)
-        phi_start = adjoint_scale * (jax.scipy.linalg.expm(1j * step * adjoint_tridiagonal)[:, 0] @ adjoint_basis)
+        phi_start = adjoint_scale * (matrix_exponential.expm(1j * step * adjoint_tridiagonal)[:, 0] @ adjoint_basis)
         state_cotangent = jnp.conj(phi_start).reshape(current.shape)
         # Y by Van Loan's block exponential
         size = dimension
@@ -544,7 +545,7 @@ def _get_krylov_step_with_adjoint(description: tuple, dimension: int, backward_m
         block = block.at[:size, :size].set(-1j * adjoint_tridiagonal)
         block = block.at[0, size].set(1.0)
         block = block.at[size:, size:].set(-1j * tridiagonal)
-        integral = jax.scipy.linalg.expm(step * block)[:size, size:]
+        integral = matrix_exponential.expm(step * block)[:size, size:]
         weighted = integral.T @ jnp.conj(adjoint_basis)              # row j: sum_i Y_ij conj(w_i)
         scale = -1j * adjoint_scale * norm
 
@@ -570,7 +571,7 @@ def evolve_state_with_krylov(state: Array, hamiltonian_terms, time_interval: flo
     """State after time_interval by Krylov (Lanczos) steps of length time_step.
 
     One step: Lanczos (m = krylov_dimension) gives the basis V and the tridiagonal T; psi -> ||psi|| V^T exp(-i dt T)
-    e_1, exp(-i dt T) by jax.scipy.linalg.expm of the small matrix T. The error per step decreases faster than exponentially in m
+    e_1, exp(-i dt T) by matrix_exponential.expm of the small matrix T. The error per step decreases faster than exponentially in m
     once m exceeds dt times the spectral width; its a-posteriori estimate beta_m |[exp(-i dt T)]_{m,1}| ||psi|| is
     summed over the steps and returned (for small m it over-estimates the error, by about a factor 10 in the tests).
     H must be Hermitian; representation: one of multi_qutrit.REPRESENTATIONS (module header). Memory about 2 m + a
@@ -889,7 +890,7 @@ def evolve_state_with_full_matrix(state: Array, hamiltonian_terms, time_interval
                                   representation: str) -> Array:
     """State after time_interval by the exact one-step propagator exp(-i H dt) of the full 3^N x 3^N Hamiltonian.
 
-    representation "dense_matrix": U = exp(-i dt H) by jax.scipy.linalg.expm, computed once and applied
+    representation "dense_matrix": U = exp(-i dt H) by matrix_exponential.expm, computed once and applied
         number_of_steps times in jax.lax.scan; memory 9^N entries, N <= 7-8; error = rounding, independent of dt;
         works under jit and grad (finite derivatives also at repeated eigenvalues).
     representation "sparse_matrix_jax": Taylor series on norm-bounded sub-steps (apply_taylor_exponential_steps) with
@@ -919,7 +920,7 @@ def evolve_state_with_full_matrix(state: Array, hamiltonian_terms, time_interval
         def propagate(initial_state, operand, step, sub_steps):
             flat = initial_state.reshape(-1)
             if representation == multi_qutrit.DENSE_MATRIX:
-                propagator = jax.scipy.linalg.expm(-1j * step * operand)
+                propagator = matrix_exponential.expm(-1j * step * operand)
                 final, _ = _repeat_steps(lambda current: (propagator @ current, 0.0), flat, number_of_steps)
             elif representation == multi_qutrit.SPARSE_MATRIX_SCIPY:
                 final = propagator_cache.apply_scipy_exponential_with_pattern(description, operand, flat, step,
@@ -959,7 +960,7 @@ def get_evolution_operator(hamiltonian_terms, register, time_interval) -> Array:
 
     register : N (N qutrits) or the local dimensions (d_0, ..., d_{N-1}) (multi_qutrit module header)
     time_interval : float, may be traced (U is differentiable in it and in the coefficients)
-    Computed by jax.scipy.linalg.expm (scaling and squaring, exact to rounding); unlike an eigendecomposition its
+    Computed by matrix_exponential.expm (scaling and squaring, exact to rounding); unlike an eigendecomposition its
     derivative stays finite when H has repeated eigenvalues, which an untouched site already produces. Meant to be
     built once, outside a loop that applies the same evolution many times (a reservoir clock cycle;
     apply_evolution_operator), whereas evolve_state and evolve_density_tensor with "full_matrix" exponentiate at
@@ -968,7 +969,7 @@ def get_evolution_operator(hamiltonian_terms, register, time_interval) -> Array:
     """
     check_hamiltonian_is_hermitian(hamiltonian_terms, register, "get_evolution_operator")
     hamiltonian = multi_qutrit.get_full_matrix_of_terms(hamiltonian_terms, register, multi_qutrit.DENSE_MATRIX)
-    return jax.scipy.linalg.expm(-1j * time_interval * hamiltonian)
+    return matrix_exponential.expm(-1j * time_interval * hamiltonian)
 
 
 @type_checks.checked(state="state", evolution_operator="operator")

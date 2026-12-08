@@ -46,6 +46,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
+from . import matrix_exponential
 from . import configuration
 from . import type_checks
 from .operators import LAMBDA, M_VALUES
@@ -121,12 +122,12 @@ def prepare_haar_random_unitary(key: jax.Array, dimension: int) -> Array:
 def get_su3_unitary(coefficients: Array) -> Array:
     """SU(3) element U(c) = exp(-i sum_{a=1}^{8} c_a lambda_a / 2) for real coefficients c of shape (8,); (3, 3).
 
-    Every element of SU(3) has this form. Implementation: jax.scipy.linalg.expm of the Hermitian generator (Pade
+    Every element of SU(3) has this form. Implementation: matrix_exponential.expm of the Hermitian generator (Pade
     with scaling and squaring), differentiable everywhere, including at c = 0 where an eigendecomposition would have
     degenerate eigenvalues.
     """
     generator = 0.5 * jnp.tensordot(jnp.asarray(coefficients, dtype=COMPLEX_DTYPE), LAMBDA, axes=1)
-    return jax.scipy.linalg.expm(-1j * generator)
+    return matrix_exponential.expm(-1j * generator)
 
 
 def get_givens_rotation(first_level: int, second_level: int, angle: Array, phase: Array) -> Array:

@@ -67,6 +67,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
+from . import matrix_exponential
 from . import configuration
 from . import type_checks
 from . import multi_qutrit
@@ -141,10 +142,10 @@ def apply_superoperator(density_matrix: Array, superoperator: Array) -> Array:
 def evolve_density_matrix(density_matrix: Array, liouvillian: Array, time: Array) -> Array:
     """rho(t) = unvec(exp(t L) vec(rho(0))) for a time-independent generator.
 
-    Implementation: jax.scipy.linalg.expm (scaling and squaring with a Pade approximant), exact to rounding and
+    Implementation: matrix_exponential.expm (scaling and squaring with a Pade approximant), exact to rounding and
     differentiable in t, in the parameters of L and in rho(0). Cost O(d^6) per call, intended for d = 3 (9 x 9).
     """
-    return apply_superoperator(density_matrix, jax.scipy.linalg.expm(time * liouvillian))
+    return apply_superoperator(density_matrix, matrix_exponential.expm(time * liouvillian))
 
 
 @type_checks.checked(liouvillian="operator")
